@@ -17,6 +17,21 @@ const DEFAULT_OUTPUT_DIR = path.join(
   "Pictures",
   "SenseNova-Image",
 );
+const CONFIG_PATH =
+  process.env.SENSENOVA_IMAGE_CONFIG ||
+  path.join(
+    os.homedir(),
+    ".config",
+    "sensenova-image-mcp",
+    "config.json",
+  );
+const DEFAULT_DIRECT_BASE_URL = "https://token.sensenova.cn";
+const DEFAULT_CONFIG = {
+  mode: 0,
+  apiKey: "",
+  baseUrl: DEFAULT_DIRECT_BASE_URL,
+  model: DEFAULT_MODEL,
+};
 const REQUEST_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_INLINE_IMAGE_BASE64_LENGTH = 16 * 1024 * 1024;
 
@@ -32,9 +47,10 @@ const IMAGE_SIZE_DESCRIPTION =
 const TOOL_DEFINITION = {
   name: "generate_image",
   description:
-    "Generate an image with SenseNova U1.6 Lite through the running Magpie " +
-    "gateway. Exposes all SenseNova image-generation request parameters and " +
-    "defaults to no watermark. Returns the saved file path and the image.",
+    "Generate an image with SenseNova U1.6 Lite through Magpie (mode 0) or " +
+    "the SenseNova API (mode 1). Exposes all SenseNova image-generation " +
+    "request parameters and defaults to no watermark. Returns the saved " +
+    "file path and the image.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -45,10 +61,11 @@ const TOOL_DEFINITION = {
       },
       model: {
         type: "string",
-        default: "sensenova-token-plan/" + DEFAULT_MODEL,
         description:
-          "Magpie model ID. A bare model ID is prefixed with " +
-          '"sensenova-token-plan/".',
+          "Optional model override. Mode 0 defaults to " +
+          `sensenova-token-plan/${DEFAULT_MODEL}; mode 1 defaults to ` +
+          `${DEFAULT_MODEL}. Mode 0 adds the provider prefix when missing; ` +
+          "mode 1 strips it.",
       },
       size: {
         type: "string",
@@ -112,8 +129,9 @@ const TOOL_DEFINITION = {
 const EDIT_TOOL_DEFINITION = {
   name: "edit_image",
   description:
-    "Edit or combine images with SenseNova U1.6 Lite. Provide one to five " +
-    "local files, public URLs, or data URLs. All SenseNova image-editing " +
+    "Edit or combine images with SenseNova U1.6 Lite through Magpie " +
+    "(mode 0) or the SenseNova API (mode 1). Provide one to five local " +
+    "files, public URLs, or data URLs. All SenseNova image-editing " +
     "parameters are exposed and the watermark defaults to off.",
   inputSchema: {
     type: "object",
@@ -155,14 +173,147 @@ function oneOf(value, name, allowed, fallback) {
   return value;
 }
 
-function normalizeModel(value) {
-  if (value === undefined || value === null || value === "") {
-    return `sensenova-token-plan/${DEFAULT_MODEL}`;
+function modeName(mode) {
+  return mode === 0 ? "magpie" : "sensenova";
+}
+
+function normalizeMode(value) {
+  const mode =
+    typeof value === "string" && value.trim() !== ""
+      ? Number(value)
+      : value;
+  if (mode !== 0 && mode !== 1) {
+    fail(`mode must be 0 (Magpie) or 1 (local API key) in ${CONFIG_PATH}`);
   }
-  if (typeof value !== "string" || !value.trim() || /\s/.test(value)) {
+  return mode;
+}
+
+function readConfig() {
+  let stored = {};
+  if (fs.existsSync(CONFIG_PATH)) {
+    let text;
+    try {
+      text = fs.readFileSync(CONFIG_PATH, "utf8");
+    } catch (error) {
+      fail(`Cannot read config ${CONFIG_PATH}: ${error.message}`);
+    }
+    try {
+      stored = JSON.parse(text);
+    } catch (error) {
+      fail(`Invalid JSON in ${CONFIG_PATH}: ${error.message}`);
+    }
+    if (
+      !stored ||
+      typeof stored !== "object" ||
+      Array.isArray(stored)
+    ) {
+      fail(`Config ${CONFIG_PATH} must contain a JSON object`);
+    }
+  }
+
+  const config = { ...DEFAULT_CONFIG, ...stored };
+  config.mode = normalizeMode(config.mode);
+  if (config.apiKey !== undefined && typeof config.apiKey !== "string") {
+    fail("apiKey in config must be a string");
+  }
+  config.apiKey = (config.apiKey || "").trim();
+  if (config.baseUrl !== undefined && typeof config.baseUrl !== "string") {
+    fail("baseUrl in config must be a string");
+  }
+  config.baseUrl = (config.baseUrl || DEFAULT_DIRECT_BASE_URL)
+    .trim()
+    .replace(/\/+$/u, "");
+  if (!/^https?:\/\//i.test(config.baseUrl)) {
+    fail("baseUrl in config must be an HTTP(S) URL");
+  }
+  if (config.model !== undefined && typeof config.model !== "string") {
+    fail("model in config must be a string");
+  }
+  config.model = (config.model || DEFAULT_MODEL).trim();
+  if (!config.model || /\s/.test(config.model)) {
+    fail("model in config must be a non-empty ID without whitespace");
+  }
+  return config;
+}
+
+function writeConfig(config) {
+  fs.mkdirSync(path.dirname(CONFIG_PATH), {
+    recursive: true,
+    mode: 0o700,
+  });
+  fs.writeFileSync(
+    CONFIG_PATH,
+    `${JSON.stringify(config, null, 2)}\n`,
+    { mode: 0o600 },
+  );
+  try {
+    fs.chmodSync(CONFIG_PATH, 0o600);
+  } catch {
+    // Windows permissions are handled by the account's ACL.
+  }
+}
+
+function maskApiKey(value) {
+  const key = typeof value === "string" ? value.trim() : "";
+  if (!key) return "(not set)";
+  if (key.length <= 8) return "********";
+  return `${key.slice(0, 4)}...${key.slice(-4)}`;
+}
+
+function modelInput(value, fallback) {
+  const selected =
+    value === undefined || value === null || value === ""
+      ? fallback
+      : value;
+  if (
+    typeof selected !== "string" ||
+    !selected.trim() ||
+    /\s/.test(selected)
+  ) {
     fail("model must be a non-empty model ID without whitespace");
   }
-  return value.includes("/") ? value : `sensenova-token-plan/${value}`;
+  return selected.trim();
+}
+
+function normalizeMagpieModel(value, fallback) {
+  const model = modelInput(value, fallback);
+  return model.includes("/") ? model : `sensenova-token-plan/${model}`;
+}
+
+function normalizeDirectModel(value, fallback) {
+  return modelInput(value, fallback).replace(
+    /^sensenova-token-plan\//u,
+    "",
+  );
+}
+
+function resolveProvider() {
+  const config = readConfig();
+  if (config.mode === 0) {
+    return {
+      mode: 0,
+      name: "magpie",
+      baseUrl: resolveGatewayUrl(),
+      headers: gatewayHeaders(),
+      model: (value) => normalizeMagpieModel(value, config.model),
+    };
+  }
+  if (!config.apiKey) {
+    fail(
+      `mode 1 requires an API key. Edit ${CONFIG_PATH} and set "apiKey", ` +
+        'or run "sensenova-image-mcp --init-config".',
+    );
+  }
+  return {
+    mode: 1,
+    name: "sensenova",
+    baseUrl: config.baseUrl,
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${config.apiKey}`,
+    },
+    model: (value) => normalizeDirectModel(value, config.model),
+  };
 }
 
 function validateSize(value) {
@@ -331,7 +482,8 @@ async function requestImage(
     fail("prompt is required and must not be empty");
   }
 
-  const model = normalizeModel(args.model);
+  const provider = resolveProvider();
+  const model = provider.model(args.model);
   const size = validateSize(args.size);
   const n = args.n === undefined ? 1 : args.n;
   if (n !== 1) fail("n must be 1; SenseNova currently supports one image");
@@ -377,13 +529,20 @@ async function requestImage(
   const combinedSignal = signal
     ? AbortSignal.any([timeout, signal])
     : timeout;
-  const url = `${resolveGatewayUrl()}${endpoint}`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: gatewayHeaders(),
-    body: JSON.stringify(payload),
-    signal: combinedSignal,
-  });
+  const url = `${provider.baseUrl}${endpoint}`;
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: provider.headers,
+      body: JSON.stringify(payload),
+      signal: combinedSignal,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : String(error);
+    fail(`${provider.name} request failed: ${message}`);
+  }
   const text = await response.text();
   let body;
   try {
@@ -397,16 +556,18 @@ async function requestImage(
       body?.message ||
       text.slice(0, 2_000) ||
       `HTTP ${response.status}`;
-    fail(`Magpie gateway returned ${response.status}: ${message}`);
+    fail(`${provider.name} returned ${response.status}: ${message}`);
   }
   if (!body || !Array.isArray(body.data) || !body.data.length) {
-    fail("Magpie gateway returned no image data");
+    fail(`${provider.name} returned no image data`);
   }
   return {
     body,
     payload,
     responseFormat,
     outputFormat,
+    provider: provider.name,
+    mode: provider.mode,
   };
 }
 
@@ -440,13 +601,15 @@ async function saveGeneratedImage(result, args, signal) {
     bytes = decodeBase64Image(first?.b64_json);
   } else {
     remoteUrl = first?.url;
-    if (!remoteUrl) fail("Magpie gateway returned no image URL");
+    if (!remoteUrl) fail(`${result.provider} returned no image URL`);
     bytes = await downloadImage(remoteUrl, signal);
   }
 
   fs.writeFileSync(outputPath, bytes, { flag: "wx" });
   const summary = {
     file: outputPath,
+    provider: result.provider,
+    mode: result.mode,
     model: result.payload.model,
     size: result.body.size ?? result.payload.size,
     output_format: result.body.output_format ?? result.outputFormat,
@@ -489,8 +652,94 @@ async function editImage(args, signal) {
   return saveGeneratedImage(result, args, signal);
 }
 
+function printHelp() {
+  console.log(
+    [
+      "SenseNova-Image MCP",
+      "",
+      "Server mode:",
+      "  sensenova-image-mcp",
+      "",
+      "Configuration:",
+      "  sensenova-image-mcp --init-config",
+      "  sensenova-image-mcp --set-mode 0|1",
+      "  sensenova-image-mcp --show-config",
+      "",
+      `Config file: ${CONFIG_PATH}`,
+      "",
+      "Modes:",
+      "  0 = Magpie gateway (default)",
+      "  1 = local SenseNova API key",
+      "",
+      'Mode 1 requires "apiKey" in the config file.',
+    ].join("\n"),
+  );
+}
+
+function configSummary(config) {
+  return {
+    path: CONFIG_PATH,
+    mode: config.mode,
+    provider: modeName(config.mode),
+    apiKey: maskApiKey(config.apiKey),
+    baseUrl: config.baseUrl,
+    model: config.model,
+  };
+}
+
+function handleCli(argv) {
+  if (!argv.length) return false;
+  const [command, value] = argv;
+
+  if (command === "--help" || command === "-h") {
+    printHelp();
+    return true;
+  }
+  if (command === "--init-config") {
+    if (fs.existsSync(CONFIG_PATH)) {
+      const config = readConfig();
+      console.log(`Config already exists: ${CONFIG_PATH}`);
+      console.log(JSON.stringify(configSummary(config), null, 2));
+      return true;
+    }
+    writeConfig(DEFAULT_CONFIG);
+    console.log(`Created ${CONFIG_PATH}`);
+    console.log(
+      'Default mode is 0 (Magpie). For direct API access, set "mode": 1 ' +
+        'and fill in "apiKey".',
+    );
+    return true;
+  }
+  if (command === "--show-config") {
+    console.log(JSON.stringify(configSummary(readConfig()), null, 2));
+    return true;
+  }
+  if (command === "--set-mode") {
+    if (value === undefined) {
+      fail("--set-mode requires 0 (Magpie) or 1 (local API key)");
+    }
+    const mode = normalizeMode(value);
+    const config = readConfig();
+    config.mode = mode;
+    writeConfig(config);
+    console.log(`Updated ${CONFIG_PATH}`);
+    console.log(JSON.stringify(configSummary(config), null, 2));
+    if (mode === 1 && !config.apiKey) {
+      console.log('Set "apiKey" in the config file before calling the tools.');
+    }
+    return true;
+  }
+  if (command.startsWith("-")) {
+    console.error(`Unknown option: ${command}`);
+    printHelp();
+    process.exitCode = 1;
+    return true;
+  }
+  return false;
+}
+
 const server = new Server(
-  { name: SERVER_NAME, version: "1.0.0" },
+  { name: SERVER_NAME, version: "1.1.0" },
   { capabilities: { tools: {} } },
 );
 
@@ -554,5 +803,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
   }
 });
 
-const transport = new StdioServerTransport();
-await server.connect(transport);
+if (!handleCli(process.argv.slice(2))) {
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+}

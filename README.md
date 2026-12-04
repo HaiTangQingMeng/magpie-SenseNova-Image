@@ -1,26 +1,85 @@
 # SenseNova-Image MCP
 
-一个由 Magpie 管理的 SenseNova 生图/改图 MCP。它通过本机 Magpie
-网关调用 SenseNova，默认关闭水印，不消耗 OpenAI 图片额度。
+一个 SenseNova 生图/改图 MCP，支持两种运行模式：
+
+- `mode: 0`：通过本机 Magpie 网关调用 SenseNova
+- `mode: 1`：不依赖 Magpie，直接用本机配置的 SenseNova API Key
+
+默认关闭水印，不消耗 OpenAI 图片额度。
 
 这个仓库的 Magpie Library 条目使用 `npx github:...`，不包含本机绝对
 路径，因此可以跟随 Magpie Library 同步到其他电脑。
 
+## 两种模式
+
+配置文件默认位置：
+
+```text
+~/.config/sensenova-image-mcp/config.json
+```
+
+Windows 对应：
+
+```text
+%USERPROFILE%\.config\sensenova-image-mcp\config.json
+```
+
+示例：
+
+```json
+{
+  "mode": 0,
+  "apiKey": "",
+  "baseUrl": "https://token.sensenova.cn",
+  "model": "sensenova-u1.6-lite"
+}
+```
+
+- `mode: 0`：默认模式，使用 Magpie 网关，`apiKey` 不需要填写。
+- `mode: 1`：直连 SenseNova API，必须在本机配置 `apiKey`。
+- `baseUrl` 默认 `https://token.sensenova.cn`，可按客户环境覆盖。
+- `model` 默认 `sensenova-u1.6-lite`；工具参数里的 `model` 仍可覆盖。
+
+首次创建配置：
+
+```powershell
+npx -y github:HaiTangQingMeng/magpie-SenseNova-Image --init-config
+```
+
+切换到本地 Key 模式并填写 Key：
+
+```powershell
+npx -y github:HaiTangQingMeng/magpie-SenseNova-Image --set-mode 1
+```
+
+然后编辑配置文件，把 `apiKey` 改成客户自己的 SenseNova Key。检查配置：
+
+```powershell
+npx -y github:HaiTangQingMeng/magpie-SenseNova-Image --show-config
+```
+
+`--show-config` 只会显示掩码后的 Key，不会输出完整密钥。
+
 ## 前置条件
 
-每台电脑都需要：
+每台电脑都需要 Node.js 20 或更高版本，并满足对应模式的条件：
 
-- Node.js 20 或更高版本
-- Magpie 正在运行
-- Magpie 中已登录或配置可用的 SenseNova token-plan 账号
-- 可用的 `sensenova-token-plan/sensenova-u1.6-lite` 模型
+- `mode: 0`：Magpie 正在运行，且 Magpie 中已登录或配置可用的
+  SenseNova token-plan 账号
+- `mode: 1`：客户自己的 SenseNova API Key 和对应模型权限
+- 两种模式都需要网络访问 SenseNova
 
-SenseNova 账号、登录状态和额度保存在每台电脑自己的 Magpie 中，不随
-GitHub 仓库或 Magpie Library 同步。每台机器需要各自登录。
+SenseNova 账号、登录状态、API Key 和额度都保存在每台电脑本地，不随
+GitHub 仓库或 Magpie Library 同步。
 
 ## 在 Magpie 中添加
 
 仓库地址：`https://github.com/HaiTangQingMeng/magpie-SenseNova-Image`
+
+当前发布版本：`v1.1.0`。生产环境建议把命令固定为
+`npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0`，避免
+`npx` 缓存或默认分支变化；升级时替换 tag。下面的示例为简洁起见使用
+默认分支。
 
 ### 方式一：Magpie 界面
 
@@ -98,6 +157,32 @@ magpie library mcp agents magpie-image antigravity,claude,opencode
 magpie library mcp agents SenseNova-Image codex
 ```
 
+## 不使用 Magpie（mode 1）
+
+客户没有安装 Magpie 时，不需要 Magpie Library；把同一个 `npx` 命令
+直接配置到支持 stdio MCP 的客户端即可。例如 Codex：
+
+```toml
+[mcp_servers.sensenova_image]
+command = "npx"
+args = ["-y", "github:HaiTangQingMeng/magpie-SenseNova-Image"]
+```
+
+启动前确保本机配置文件已经是：
+
+```json
+{
+  "mode": 1,
+  "apiKey": "客户自己的 SenseNova API Key",
+  "baseUrl": "https://token.sensenova.cn",
+  "model": "sensenova-u1.6-lite"
+}
+```
+
+这样 MCP 直接向 `https://token.sensenova.cn` 发请求，不访问
+`127.0.0.1:3425`。如果客户的配置路径不同，可以设置
+`SENSENOVA_IMAGE_CONFIG` 指向实际的 config 文件。
+
 ## 工具与参数
 
 ### `SenseNova-Image__generate_image`
@@ -105,7 +190,7 @@ magpie library mcp agents SenseNova-Image codex
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
 | `prompt` | 必填 | 生成内容 |
-| `model` | `sensenova-token-plan/sensenova-u1.6-lite` | 不写 provider 前缀时自动补全 |
+| `model` | 模式 0：`sensenova-token-plan/sensenova-u1.6-lite`；模式 1：`sensenova-u1.6-lite` | 不写前缀时按模式自动处理 |
 | `size` | `auto` | `auto`、`2K`、`4K` 或 `WIDTHxHEIGHT` |
 | `n` | `1` | SenseNova 当前只支持 1 张 |
 | `watermark` | `false` | 默认无水印 |
@@ -128,10 +213,14 @@ data URL。其余参数与生图工具一致。
 ```powershell
 npm install
 npm test
+npm run test:direct
+npm run test:magpie
+npm run test:package
 ```
 
-`npm test` 只列出 MCP 工具，不会生图。需要真实调用时，确保 Magpie
-正在运行并已登录 SenseNova：
+`npm test` 只列出 MCP 工具，不会生图；`test:direct` 用本地 mock API
+验证 mode 1；`test:magpie` 用本地 mock 网关验证 mode 0，两者都不会
+消耗真实额度。需要真实调用时，确保对应模式已配置好：
 
 ```powershell
 node .\test-client.js "纯白背景中央一个红色圆形"
@@ -154,11 +243,18 @@ Magpie Library 同步的是 MCP 的配置条目，不是 `node_modules`。这里
 的条目只有 `npx -y github:HaiTangQingMeng/magpie-SenseNova-Image`，所以其他电脑拿到
 后可以自行通过 npm 下载代码和依赖。
 
+配置文件 `~/.config/sensenova-image-mcp/config.json` 是每台电脑自己的，
+不会随 Magpie Library 同步，也不应该提交到 Git。
+
 Magpie 的 WebDAV、S3 或 GitHub 同步需要在 Magpie 中单独开启。
 
 ## 安全
 
 - 不包含 Magpie provider key、SenseNova 登录信息或额度。
+- `mode: 1` 的 API Key 只写在本机 config；不要提交、不要放进 Magpie
+  Library 的 `env=`，否则会随同步或备份泄露。
 - 不调用 OpenAI 图片接口。
 - 默认只访问 `http://127.0.0.1:3425` 的本机 Magpie 网关。
+- `mode: 1` 只访问配置里的 `baseUrl`，默认
+  `https://token.sensenova.cn`。
 - 远程网关可通过 `MAGPIE_GATEWAY_URL` 和 `MAGPIE_GATEWAY_KEY` 环境变量配置。
