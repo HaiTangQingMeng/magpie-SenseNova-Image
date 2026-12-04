@@ -104,6 +104,7 @@ try {
     requests[0].body.model,
     "sensenova-token-plan/sensenova-u1.6-lite",
   );
+  assert.equal(requests[0].body.prompt_extend, false);
 
   console.log("magpie mode test passed");
 } finally {

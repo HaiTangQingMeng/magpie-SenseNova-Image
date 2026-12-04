@@ -1,6 +1,6 @@
 {
   "name": "sensenova-image-mcp",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Magpie-managed SenseNova image generation and editing MCP server",
   "author": "HaiTangQingMeng",
   "repository": {

@@ -101,10 +101,10 @@ const TOOL_DEFINITION = {
       },
       prompt_extend: {
         type: "boolean",
-        default: true,
+        default: false,
         description:
-          "Automatically refine the prompt. The original prompt is used if " +
-          "refinement fails.",
+          "Enable SenseNova prompt refinement. Defaults to false so the " +
+          "original prompt is used as-is.",
       },
       self_correction: {
         type: "boolean",
@@ -504,7 +504,7 @@ async function requestImage(
   const promptExtend = asBoolean(
     args.prompt_extend,
     "prompt_extend",
-    true,
+    false,
   );
   const selfCorrection = asBoolean(
     args.self_correction,
@@ -739,7 +739,7 @@ function handleCli(argv) {
 }
 
 const server = new Server(
-  { name: SERVER_NAME, version: "1.1.0" },
+  { name: SERVER_NAME, version: "1.1.1" },
   { capabilities: { tools: {} } },
 );
 

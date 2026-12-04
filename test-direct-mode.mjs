@@ -134,6 +134,7 @@ try {
   assert.equal(requests[0].authorization, "Bearer test-key");
   assert.equal(requests[0].body.model, "sensenova-u1.6-lite");
   assert.equal(requests[0].body.watermark, false);
+  assert.equal(requests[0].body.prompt_extend, false);
   assert.equal(requests[1].url, "/v1/images/edits");
   assert.equal(requests[1].authorization, "Bearer test-key");
   assert.equal(requests[1].body.images.length, 1);

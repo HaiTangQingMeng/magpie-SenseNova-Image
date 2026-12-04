@@ -8,6 +8,7 @@
 - 图片编辑：图生图、风格修改、画面替换、多图参考
 - 每次可传 1–5 张图片，第一张为主编辑图
 - 默认不加水印
+- 默认关闭提示词增强，保持原始提示词
 - 支持 `png`、`jpeg`、`webp` 输出
 - 支持两种认证模式：
   - `mode: 0`：使用本机 Magpie 网关
@@ -30,7 +31,7 @@
 | --- | --- |
 | 名称 | `SenseNova-Image` |
 | 运行方式 | `命令` |
-| 命令 | `npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0` |
+| 命令 | `npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1` |
 | 启动超时 | `180` |
 | Agent | 按需勾选 |
 | 同步到其他电脑 | 打开 |
@@ -52,7 +53,7 @@ Codex `~/.codex/config.toml`：
 ```toml
 [mcp_servers.sensenova_image]
 command = "npx"
-args = ["-y", "github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0"]
+args = ["-y", "github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1"]
 ```
 
 Claude Desktop 或其他 JSON 配置：
@@ -64,7 +65,7 @@ Claude Desktop 或其他 JSON 配置：
       "command": "npx",
       "args": [
         "-y",
-        "github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0"
+        "github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1"
       ]
     }
   }
@@ -90,13 +91,13 @@ Windows：
 初始化配置：
 
 ```powershell
-npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0 --init-config
+npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1 --init-config
 ```
 
 切换到本地 Key 模式：
 
 ```powershell
-npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0 --set-mode 1
+npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1 --set-mode 1
 ```
 
 然后编辑配置文件：
@@ -113,7 +114,7 @@ npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0 --set-mode 1
 查看当前配置（Key 会显示为掩码）：
 
 ```powershell
-npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0 --show-config
+npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1 --show-config
 ```
 
 模式说明：
@@ -175,7 +176,7 @@ npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.0 --show-config
 | `watermark` | `false` | 是否添加 SenseNova 水印 |
 | `response_format` | `b64_json` | `b64_json` 或 `url` |
 | `output_format` | `png` | `png`、`jpeg`、`webp` |
-| `prompt_extend` | `true` | 自动增强提示词 |
+| `prompt_extend` | `false` | 默认关闭提示词增强；设为 `true` 才自动增强 |
 | `self_correction` | `true` | 文本/质量自校正 |
 | `path` | `~/Pictures/SenseNova-Image/...` | 输出文件或目录 |
 
