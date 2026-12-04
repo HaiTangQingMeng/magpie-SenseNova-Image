@@ -20,7 +20,7 @@ GitHub 仓库或 Magpie Library 同步。每台机器需要各自登录。
 
 ## 在 Magpie 中添加
 
-先把仓库推送到 GitHub，把下面的 `OWNER` 换成你的 GitHub 用户名。
+仓库地址：`https://github.com/HaiTangQingMeng/magpie-SenseNova-Image`
 
 ### 方式一：Magpie 界面
 
@@ -30,7 +30,7 @@ GitHub 仓库或 Magpie Library 同步。每台机器需要各自登录。
 | --- | --- |
 | 名称 | `SenseNova-Image` |
 | 运行方式 | `命令` |
-| 命令 | `npx -y github:OWNER/SenseNova-Image` |
+| 命令 | `npx -y github:HaiTangQingMeng/magpie-SenseNova-Image` |
 | 启动超时 | `180` |
 | Agent | 按需勾选，例如只勾 `Codex` |
 | 同步到其他电脑 | **打开** |
@@ -47,7 +47,7 @@ GitHub 仓库或 Magpie Library 同步。每台机器需要各自登录。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-magpie.ps1 `
-  -Repo OWNER/SenseNova-Image `
+  -Repo HaiTangQingMeng/magpie-SenseNova-Image `
   -Force
 ```
 
@@ -55,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File .\install-magpie.ps1 `
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-magpie.ps1 `
-  -Repo OWNER/SenseNova-Image `
+  -Repo HaiTangQingMeng/magpie-SenseNova-Image `
   -Agents codex `
   -Force
 ```
@@ -64,7 +64,7 @@ powershell -ExecutionPolicy Bypass -File .\install-magpie.ps1 `
 
 1. 检查 Node.js 和 Magpie；
 2. 删除同名的旧 `SenseNova-Image` 条目（使用 `-Force` 时）；
-3. 注册同步用的 `npx -y github:OWNER/SenseNova-Image`；
+3. 注册同步用的 `npx -y github:HaiTangQingMeng/magpie-SenseNova-Image`；
 4. 不设置 `--local`，让条目可以跟随 Magpie Library 同步。
 
 ### 方式三：直接使用 Magpie CLI
@@ -73,7 +73,7 @@ powershell -ExecutionPolicy Bypass -File .\install-magpie.ps1 `
 magpie library mcp add SenseNova-Image npx `
   agents=codex,claude,opencode,antigravity `
   timeout=180 call-timeout=300 `
-  -- -y github:OWNER/SenseNova-Image
+  -- -y github:HaiTangQingMeng/magpie-SenseNova-Image
 ```
 
 注意 `--` 的位置：Magpie 自己的 `agents=`、`timeout=` 等选项放在
@@ -151,7 +151,7 @@ npx -y sensenova-image-mcp
 ## 同步原理
 
 Magpie Library 同步的是 MCP 的配置条目，不是 `node_modules`。这里
-的条目只有 `npx -y github:OWNER/SenseNova-Image`，所以其他电脑拿到
+的条目只有 `npx -y github:HaiTangQingMeng/magpie-SenseNova-Image`，所以其他电脑拿到
 后可以自行通过 npm 下载代码和依赖。
 
 Magpie 的 WebDAV、S3 或 GitHub 同步需要在 Magpie 中单独开启。

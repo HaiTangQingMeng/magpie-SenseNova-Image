@@ -1,6 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$Repo,
+    [string]$Repo = "HaiTangQingMeng/magpie-SenseNova-Image",
     [string]$Agents = "codex,claude,opencode,antigravity",
     [int]$StartupTimeout = 180,
     [int]$CallTimeout = 300,

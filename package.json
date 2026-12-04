@@ -2,6 +2,15 @@
   "name": "sensenova-image-mcp",
   "version": "1.0.0",
   "description": "Magpie-managed SenseNova image generation and editing MCP server",
+  "author": "HaiTangQingMeng",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HaiTangQingMeng/magpie-SenseNova-Image.git"
+  },
+  "homepage": "https://github.com/HaiTangQingMeng/magpie-SenseNova-Image#readme",
+  "bugs": {
+    "url": "https://github.com/HaiTangQingMeng/magpie-SenseNova-Image/issues"
+  },
   "type": "module",
   "main": "./index.js",
   "bin": {
