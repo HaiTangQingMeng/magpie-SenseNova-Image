@@ -1,0 +1,32 @@
+{
+  "name": "sensenova-image-mcp",
+  "version": "1.0.0",
+  "description": "Magpie-managed SenseNova image generation and editing MCP server",
+  "type": "module",
+  "main": "./index.js",
+  "bin": {
+    "sensenova-image-mcp": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test-client.js --list",
+    "test:package": "node test-package.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "magpie",
+    "mcp",
+    "model-context-protocol",
+    "sensenova",
+    "image-generation"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  }
+}
