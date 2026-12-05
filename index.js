@@ -12,6 +12,8 @@ import path from "node:path";
 const SERVER_NAME = "SenseNova-Image";
 const DEFAULT_MODEL = "sensenova-u1.6-lite";
 const DEFAULT_GATEWAY = "http://127.0.0.1:3425";
+const IS_BUN = typeof globalThis.Bun !== "undefined";
+const RUNTIME_NAME = IS_BUN ? "bun" : "node";
 const DEFAULT_OUTPUT_DIR = path.join(
   os.homedir(),
   "Pictures",
@@ -441,7 +443,20 @@ const IMAGE_MIME_BY_EXTENSION = {
   ".gif": "image/gif",
 };
 
-function imageInputToUrl(value, label) {
+async function readFileBytes(filePath) {
+  if (IS_BUN) {
+    return new Uint8Array(
+      await globalThis.Bun.file(filePath).arrayBuffer(),
+    );
+  }
+  return fs.promises.readFile(filePath);
+}
+
+async function writeFileBytes(filePath, bytes) {
+  await fs.promises.writeFile(filePath, bytes, { flag: "wx" });
+}
+
+async function imageInputToUrl(value, label) {
   if (typeof value !== "string" || !value.trim()) {
     fail(`${label} must be a non-empty local path, URL, or data URL`);
   }
@@ -458,7 +473,9 @@ function imageInputToUrl(value, label) {
   if (!mimeType) {
     fail(`${label} must be PNG, JPEG, WebP, or a supported image URL`);
   }
-  const data = fs.readFileSync(filePath).toString("base64");
+  const data = Buffer.from(await readFileBytes(filePath)).toString(
+    "base64",
+  );
   return `data:${mimeType};base64,${data}`;
 }
 
@@ -466,9 +483,11 @@ function buildEditImages(value) {
   if (!Array.isArray(value) || value.length < 1 || value.length > 5) {
     fail("images must contain one to five input images");
   }
-  return value.map((image, index) => ({
-    image_url: imageInputToUrl(image, `images[${index}]`),
-  }));
+  return Promise.all(
+    value.map(async (image, index) => ({
+      image_url: await imageInputToUrl(image, `images[${index}]`),
+    })),
+  );
 }
 
 async function requestImage(
@@ -595,19 +614,23 @@ async function saveGeneratedImage(result, args, signal) {
   const first = result.body.data[0];
   const outputPath = resolveOutputPath(args.path, result.outputFormat);
   let bytes;
+  let inlineBase64;
   let remoteUrl;
 
   if (result.responseFormat === "b64_json") {
-    bytes = decodeBase64Image(first?.b64_json);
+    inlineBase64 = first?.b64_json;
+    bytes = decodeBase64Image(inlineBase64);
   } else {
     remoteUrl = first?.url;
     if (!remoteUrl) fail(`${result.provider} returned no image URL`);
     bytes = await downloadImage(remoteUrl, signal);
+    inlineBase64 = Buffer.from(bytes).toString("base64");
   }
 
-  fs.writeFileSync(outputPath, bytes, { flag: "wx" });
+  await writeFileBytes(outputPath, bytes);
   const summary = {
     file: outputPath,
+    runtime: RUNTIME_NAME,
     provider: result.provider,
     mode: result.mode,
     model: result.payload.model,
@@ -624,7 +647,7 @@ async function saveGeneratedImage(result, args, signal) {
   return {
     summary,
     image: {
-      data: bytes.toString("base64"),
+      data: inlineBase64,
       mimeType: imageMimeType(result.outputFormat),
     },
   };
@@ -642,7 +665,7 @@ async function editImage(args, signal) {
   if (args === null || typeof args !== "object" || Array.isArray(args)) {
     fail("arguments must be an object");
   }
-  const images = buildEditImages(args.images);
+  const images = await buildEditImages(args.images);
   const result = await requestImage(
     args,
     signal,
@@ -739,7 +762,7 @@ function handleCli(argv) {
 }
 
 const server = new Server(
-  { name: SERVER_NAME, version: "1.1.1" },
+  { name: SERVER_NAME, version: "1.1.2" },
   { capabilities: { tools: {} } },
 );
 

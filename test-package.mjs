@@ -1,20 +1,25 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+const hasNpm =
+  spawnSync(npm, ["--version"], { stdio: "ignore" }).status === 0;
 const transport = new StdioClientTransport({
-  command: npm,
-  args: [
-    "exec",
-    "--yes",
-    "--package",
-    directory,
-    "--",
-    "sensenova-image-mcp",
-  ],
+  command: hasNpm ? npm : process.execPath,
+  args: hasNpm
+    ? [
+        "exec",
+        "--yes",
+        "--package",
+        directory,
+        "--",
+        "sensenova-image-mcp",
+      ]
+    : [path.join(directory, "index.js")],
   cwd: directory,
   stderr: "inherit",
 });

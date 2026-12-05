@@ -17,7 +17,7 @@
 
 ## 前置条件
 
-- Node.js 20 或更高版本
+- Node.js 20+（使用 `npx`）或 Bun（使用 `bunx`），二选一
 - 模式 0：Magpie 正在运行，并已登录可用的 SenseNova 账号
 - 模式 1：客户自己的 SenseNova API Key
 
@@ -31,14 +31,16 @@
 | --- | --- |
 | 名称 | `SenseNova-Image` |
 | 运行方式 | `命令` |
-| 命令 | `npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1` |
+| 命令 | `bunx --bun -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.2` |
 | 启动超时 | `180` |
 | Agent | 按需勾选 |
 | 同步到其他电脑 | 打开 |
 | 经过 MCP 路由 | 打开 |
 | 高级 → 调用超时 | `300` 秒 |
 
-也可以使用安装脚本：
+`--bun` 强制用 Bun 运行，而不是回退到 Node.js。使用 Node.js 时把
+`bunx --bun` 换成 `npx`。也可以使用安装脚本，它会自动
+选择当前机器上的 `bunx` 或 `npx`：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-magpie.ps1 -Force
@@ -48,24 +50,26 @@ powershell -ExecutionPolicy Bypass -File .\install-magpie.ps1 -Force
 
 直接把下面命令配置到支持 stdio MCP 的客户端即可。
 
-Codex `~/.codex/config.toml`：
+Codex `~/.codex/config.toml`（Bun）：
 
 ```toml
 [mcp_servers.sensenova_image]
-command = "npx"
-args = ["-y", "github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1"]
+command = "bunx"
+args = ["--bun", "-y", "github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.2"]
 ```
 
-Claude Desktop 或其他 JSON 配置：
+使用 Node.js 时把 `command` 改成 `"npx"`。Claude Desktop 或其他
+JSON 配置：
 
 ```json
 {
   "mcpServers": {
     "sensenova-image": {
-      "command": "npx",
+      "command": "bunx",
       "args": [
+        "--bun",
         "-y",
-        "github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1"
+        "github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.2"
       ]
     }
   }
@@ -91,13 +95,13 @@ Windows：
 初始化配置：
 
 ```powershell
-npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1 --init-config
+bunx --bun -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.2 --init-config
 ```
 
 切换到本地 Key 模式：
 
 ```powershell
-npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1 --set-mode 1
+bunx --bun -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.2 --set-mode 1
 ```
 
 然后编辑配置文件：
@@ -114,7 +118,7 @@ npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1 --set-mode 1
 查看当前配置（Key 会显示为掩码）：
 
 ```powershell
-npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1 --show-config
+bunx --bun -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.2 --show-config
 ```
 
 模式说明：
@@ -123,6 +127,27 @@ npx -y github:HaiTangQingMeng/magpie-SenseNova-Image#v1.1.1 --show-config
 | --- | --- | --- |
 | `0` | 本机 Magpie 网关 | Magpie + SenseNova 登录 |
 | `1` | `https://token.sensenova.cn` | 本机 config 中的 API Key |
+
+## Bun 优化
+
+- 使用 `bunx --bun` 强制 Bun 运行，避免回退到 Node.js。
+- 本地参考图使用 `Bun.file(...).arrayBuffer()` 异步读取，多图并行编码。
+- 输出改为异步写盘，避免阻塞 MCP 事件循环。
+- 服务端返回 `b64_json` 时直接复用原始 base64，不再“解码后重新编码”。
+- 返回结果会带 `"runtime": "bun"` 或 `"runtime": "node"`。
+
+生图总耗时主要由 SenseNova 模型和网络决定，Bun 主要改善启动、文件读写
+和图片编码开销，不会让模型推理本身变快。
+
+可选：编译成单文件可执行程序，省掉 `bunx` 的包解析时间：
+
+```powershell
+bun run build:bun
+```
+
+产物是平台相关的（Windows 为 `.exe`，约 110 MB），不适合随 Magpie
+Library 同步；要跨机器同步仍建议使用 `bunx --bun`。单文件版本可以在
+目标机上单独注册为 Magpie MCP。
 
 ## 使用
 

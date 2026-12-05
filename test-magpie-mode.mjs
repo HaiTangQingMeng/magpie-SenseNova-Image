@@ -89,6 +89,10 @@ try {
   assert.equal(summary.provider, "magpie");
   assert.equal(summary.mode, 0);
   assert.equal(
+    summary.runtime,
+    process.versions.bun ? "bun" : "node",
+  );
+  assert.equal(
     summary.model,
     "sensenova-token-plan/sensenova-u1.6-lite",
   );
@@ -105,6 +109,10 @@ try {
     "sensenova-token-plan/sensenova-u1.6-lite",
   );
   assert.equal(requests[0].body.prompt_extend, false);
+  const inlineImage = generated.content.find(
+    (item) => item.type === "image",
+  );
+  assert.equal(inlineImage.data, png.toString("base64"));
 
   console.log("magpie mode test passed");
 } finally {

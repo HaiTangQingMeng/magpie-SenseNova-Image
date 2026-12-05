@@ -5,6 +5,8 @@ param(
     [int]$CallTimeout = 300,
     [string]$Ref = "",
     [string]$Magpie = "",
+    [ValidateSet("auto", "bunx", "npx")]
+    [string]$Launcher = "auto",
     [switch]$Force,
     [switch]$DryRun
 )
@@ -71,14 +73,33 @@ function Get-LibraryEntry {
     return $null
 }
 
-$node = Get-Command node.exe -ErrorAction SilentlyContinue
-if (-not $node) {
-    throw "Node.js 20 or newer is required, but node.exe is not on PATH."
+if ($Launcher -eq "auto") {
+    if (Get-Command bunx.exe -ErrorAction SilentlyContinue) {
+        $Launcher = "bunx"
+    } elseif (Get-Command npx.cmd -ErrorAction SilentlyContinue) {
+        $Launcher = "npx"
+    } else {
+        throw "Neither bunx nor npx is on PATH. Install Bun or Node.js 20+."
+    }
 }
-$nodeVersion = (& $node.Source --version).TrimStart("v")
-$nodeMajor = [int]($nodeVersion.Split(".")[0])
-if ($nodeMajor -lt 20) {
-    throw "Node.js 20 or newer is required; found $nodeVersion."
+
+if ($Launcher -eq "bunx") {
+    if (-not (Get-Command bunx.exe -ErrorAction SilentlyContinue)) {
+        throw "bunx is not on PATH. Install Bun or use -Launcher npx."
+    }
+} else {
+    $node = Get-Command node.exe -ErrorAction SilentlyContinue
+    if (-not $node) {
+        throw "Node.js 20 or newer is required for npx, but node.exe is not on PATH."
+    }
+    $nodeVersion = (& $node.Source --version).TrimStart("v")
+    $nodeMajor = [int]($nodeVersion.Split(".")[0])
+    if ($nodeMajor -lt 20) {
+        throw "Node.js 20 or newer is required for npx; found $nodeVersion."
+    }
+    if (-not (Get-Command npx.cmd -ErrorAction SilentlyContinue)) {
+        throw "npx is not on PATH. Install Node.js or use -Launcher bunx."
+    }
 }
 
 $repoSpec = $Repo.Trim()
@@ -103,20 +124,25 @@ if ($existing -and -not $Force) {
         "Use -Force to replace it with the syncable GitHub entry."
 }
 
+$launcherArgs = if ($Launcher -eq "bunx") {
+    @("--bun", "-y", $packageSpec)
+} else {
+    @("-y", $packageSpec)
+}
 $addArgs = @(
-    "library", "mcp", "add", $serverName, "npx",
+    "library", "mcp", "add", $serverName, $Launcher,
     "agents=$Agents",
     "timeout=$StartupTimeout",
     "call-timeout=$CallTimeout",
-    "--",
-    "-y",
-    $packageSpec
-)
+    "--"
+) + $launcherArgs
 
 if ($DryRun) {
     Write-Output ("magpie path: {0}" -f $magpiePath)
     Write-Output ("command: {0} {1}" -f $magpiePath, ($addArgs -join " "))
     Write-Output ("package: {0}" -f $packageSpec)
+    Write-Output ("launcher: {0}" -f $Launcher)
+    Write-Output ("launcher args: {0}" -f ($launcherArgs -join " "))
     Write-Output ("sync: on (--local is not set)")
     return
 }
@@ -140,16 +166,19 @@ if (-not $entry) {
 if ($entry.local -eq $true) {
     throw "The $serverName entry is marked local and will not sync."
 }
-if ($entry.command -ne "npx" -or $entry.args -notcontains $packageSpec) {
-    throw "The registered command does not use the GitHub npx package."
+if ($entry.command -ne $Launcher -or $entry.args -notcontains $packageSpec) {
+    throw "The registered command does not use the GitHub $Launcher package."
+}
+if ($Launcher -eq "bunx" -and $entry.args -notcontains "--bun") {
+    throw "The registered bunx command does not force the Bun runtime."
 }
 
 Write-Output ""
 Write-Output "$serverName is registered as a syncable Magpie Library MCP."
 Write-Output "  package: $packageSpec"
 Write-Output "  agents:  $($entry.agents -join ', ')"
-Write-Output "  command: npx -y $packageSpec"
+Write-Output "  command: $Launcher $($launcherArgs -join ' ')"
 Write-Output ""
 Write-Output "Turn on Magpie Library sync to carry this entry to other computers."
-Write-Output "Each computer still needs Node.js 20+, Magpie, and a SenseNova login."
+Write-Output "Each computer needs the same launcher on PATH, Magpie, and a SenseNova login."
 Write-Output "Restart Codex and the other selected agents to reload the tool list."

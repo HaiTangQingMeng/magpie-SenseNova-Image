@@ -109,6 +109,10 @@ try {
   );
   assert.equal(generateSummary.provider, "sensenova");
   assert.equal(generateSummary.mode, 1);
+  assert.equal(
+    generateSummary.runtime,
+    process.versions.bun ? "bun" : "node",
+  );
   assert.equal(generateSummary.model, "sensenova-u1.6-lite");
   assert.equal(generateSummary.watermark, false);
   assert.equal(fs.statSync(generatedPath).size, png.length);
@@ -127,6 +131,10 @@ try {
   );
   assert.equal(editSummary.provider, "sensenova");
   assert.equal(editSummary.mode, 1);
+  assert.equal(
+    editSummary.runtime,
+    process.versions.bun ? "bun" : "node",
+  );
   assert.equal(fs.statSync(editedPath).size, png.length);
 
   assert.equal(requests.length, 2);
@@ -142,6 +150,10 @@ try {
     requests[1].body.images[0].image_url,
     /^data:image\/png;base64,/u,
   );
+  const inlineImage = generated.content.find(
+    (item) => item.type === "image",
+  );
+  assert.equal(inlineImage.data, png.toString("base64"));
 
   console.log("direct mode test passed");
 } finally {
